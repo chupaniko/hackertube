@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseCatalog, recordView } from "../src/catalog.js";
+import { archiveVideo, parseCatalog, recordView } from "../src/catalog.js";
 import { createRotation } from "../src/rotation.js";
 
 function video(n, fields = {}) {
@@ -76,6 +76,19 @@ test("recording a fifth watch preserves the due date and archives that URL", () 
   assert.equal(rows[0].archived, true);
   assert.equal(rows[1].viewCount, 0);
   assert.equal(createRotation(rows, today).peek().url, rows[1].url);
+});
+
+test("manual archive changes only the archive flag and skips the clip in rotation", () => {
+  const source = video(1, { ...seenToday, srDue: "2026-11-29" });
+  const other = video(2, seenLongAgo);
+  const rows = parseCatalog(JSON.stringify([source, other]));
+  const rotation = createRotation(rows, today);
+  assert.equal(rotation.peek().url, source.url);
+
+  archiveVideo(rows, source.url);
+
+  assert.deepEqual(rows, [{ ...source, archived: true }, other]);
+  assert.equal(rotation.peek().url, other.url);
 });
 
 test("visits 100000 available URLs once per round", () => {

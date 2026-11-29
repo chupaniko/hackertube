@@ -1,5 +1,5 @@
 import { Component, ItemView, MarkdownRenderer, Platform, Plugin, TFile } from "obsidian";
-import { CATALOG_PATH, parseCatalog, recordView } from "./catalog.js";
+import { archiveVideo, CATALOG_PATH, parseCatalog, recordView } from "./catalog.js";
 import { mountFeed } from "./feed.js";
 import { createRotation } from "./rotation.js";
 
@@ -22,23 +22,26 @@ class HackertubeView extends ItemView {
       let catalogText = await vault.read(catalog);
       const rotation = createRotation(parseCatalog(catalogText));
       if (!root.isConnected) return;
+      async function saveProgress(video, update) {
+        const file = vault.getAbstractFileByPath(CATALOG_PATH);
+        if (!(file instanceof TFile)) throw new Error(`Нужен файл ${CATALOG_PATH}.`);
+        let entry;
+        let updatedCatalog;
+        const written = await vault.process(file, (contents) => {
+          const latest = parseCatalog(contents);
+          entry = update(latest, video.url);
+          if (contents !== catalogText || update === archiveVideo) updatedCatalog = latest;
+          return JSON.stringify(latest, null, 2) + "\n";
+        });
+        if (updatedCatalog) rotation.replace(updatedCatalog);
+        catalogText = written;
+        return entry;
+      }
+
       const feed = mountFeed(root, rotation, {
         createPlayer: Platform.isIosApp ? this.mountObsidianPlayer.bind(this) : undefined,
-        onWatched: async (video) => {
-          const file = vault.getAbstractFileByPath(CATALOG_PATH);
-          if (!(file instanceof TFile)) throw new Error(`Нужен файл ${CATALOG_PATH}.`);
-          let entry;
-          let updatedCatalog;
-          const written = await vault.process(file, (contents) => {
-            const latest = parseCatalog(contents);
-            entry = recordView(latest, video.url);
-            if (contents !== catalogText) updatedCatalog = latest;
-            return JSON.stringify(latest, null, 2) + "\n";
-          });
-          if (updatedCatalog) rotation.replace(updatedCatalog);
-          catalogText = written;
-          return entry;
-        },
+        onWatched: (video) => saveProgress(video, recordView),
+        onArchive: (video) => saveProgress(video, archiveVideo),
       });
 
       const error = root.ownerDocument.createElement("p");

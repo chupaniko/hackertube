@@ -47,9 +47,20 @@ export function parseCatalog(text) {
   return [...videos.values()];
 }
 
-export function recordView(videos, url, now = new Date()) {
+function findVideo(videos, url) {
   const video = videos.find((row) => row.url === url);
   if (!video) throw new Error("Ролик больше не найден в каталоге.");
+  return video;
+}
+
+export function archiveVideo(videos, url) {
+  const video = findVideo(videos, url);
+  video.archived = true;
+  return video;
+}
+
+export function recordView(videos, url, now = new Date()) {
+  const video = findVideo(videos, url);
   if (video.archived) return video;
 
   video.viewCount += 1;

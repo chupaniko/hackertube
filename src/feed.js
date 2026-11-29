@@ -9,7 +9,7 @@ const viewedDate = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 
-export function mountFeed(root, rotation, { onWatched, createPlayer = mountPlayer }) {
+export function mountFeed(root, rotation, { onWatched, onArchive, createPlayer = mountPlayer }) {
   const document = root.ownerDocument;
   const window = document.defaultView;
   const create = (tag, className, text) => {
@@ -59,6 +59,7 @@ export function mountFeed(root, rotation, { onWatched, createPlayer = mountPlaye
 
     const actions = create("div", "ht-actions");
     const count = create("button", "ht-record", "Done");
+    const archive = create("button", "ht-archive", "Archive");
     const stats = create("div", "ht-stats");
     const views = create("span", "ht-view-count");
     const lastViewed = create("span", "ht-last-viewed");
@@ -73,36 +74,47 @@ export function mountFeed(root, rotation, { onWatched, createPlayer = mountPlaye
     updateStats(video);
     const status = create("span", "ht-status");
     status.setAttribute("aria-live", "polite");
+    if (entry.marked) status.textContent = "Marked as viewed";
 
-    async function record() {
-      if (entry.marked || entry.pending || !rotation.isAvailable(video)) return;
+    async function save(button, update, failureMessage) {
+      if (entry.pending || !rotation.isAvailable(video)) return;
       entry.pending = true;
-      if (document.activeElement === count) feed.focus({ preventScroll: true });
-      count.disabled = true;
+      if (document.activeElement === button) feed.focus({ preventScroll: true });
+      updateMark();
       try {
-        const progress = await onWatched(video);
+        const progress = await update(video);
         Object.assign(video, progress);
-        entry.marked = true;
-        updateStats(video);
-        updateMark();
-        if (!disposed) layout();
+        if (button === count) entry.marked = true;
+        status.textContent = entry.marked ? "Marked as viewed" : "";
+        if (!disposed) {
+          const next = button === archive && history[cursor] === entry
+            ? neighbor(1) ?? nextPreview() ?? neighbor(-1)
+            : undefined;
+          if (next) showEntry(next);
+          else layout();
+        }
       } catch (error) {
-        status.textContent = error.message || "Не удалось сохранить просмотр.";
+        status.textContent = error.message || failureMessage;
       } finally {
         entry.pending = false;
-        count.disabled = false;
+        cards.get(entry)?.updateMark();
       }
     }
 
+    function record() {
+      if (!entry.marked) return save(count, onWatched, "Не удалось сохранить просмотр.");
+    }
+
     function updateMark() {
-      count.hidden = entry.marked || !rotation.isAvailable(video);
-      if (entry.marked) status.textContent = "Marked as viewed";
+      archive.hidden = !rotation.isAvailable(video);
+      count.hidden = entry.marked || archive.hidden;
+      count.disabled = archive.disabled = entry.pending;
     }
 
     updateMark();
-    count.disabled = entry.pending;
     count.addEventListener("click", record);
-    actions.append(count, status);
+    archive.addEventListener("click", () => save(archive, onArchive, "Не удалось архивировать ролик."));
+    actions.append(count, archive, status);
     const word = typeof video.word === "string" ? video.word.trim() : "";
     if (word) {
       const hint = create("span", "ht-word-hint");
@@ -218,16 +230,20 @@ export function mountFeed(root, rotation, { onWatched, createPlayer = mountPlaye
     }
   }
 
+  function showEntry(entry) {
+    stopPlayer();
+    const index = history.indexOf(entry);
+    if (index >= 0) cursor = index;
+    else addToHistory(entry);
+    layout();
+  }
+
   function settle() {
     if (disposed || feed.hidden || !feed.clientHeight) return;
     const next = windowEntries[Math.round(feed.scrollTop / feed.clientHeight)];
     const current = history[cursor];
     if (next && next !== current && rotation.isAvailable(next.video)) {
-      stopPlayer();
-      const previousIndex = history.indexOf(next);
-      if (previousIndex >= 0) cursor = previousIndex;
-      else addToHistory(next);
-      layout();
+      showEntry(next);
     } else if (next && !rotation.isAvailable(next.video) && next !== current) {
       layout();
     } else {
