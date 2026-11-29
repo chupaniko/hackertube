@@ -115,7 +115,7 @@ class HackertubeView extends ItemView {
 export default class HackertubePlugin extends Plugin {
   onload() {
     this.registerView(VIEW_TYPE, (leaf) => new HackertubeView(leaf));
-    this.addRibbonIcon("film", "Открыть Hackertube", () => this.openFeed());
+    this.addRibbonIcon("film", "HackerTube", () => this.openFeed());
     this.addCommand({ id: "open-feed", name: "Открыть ленту", callback: () => this.openFeed() });
   }
 
