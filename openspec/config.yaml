@@ -1,0 +1,13 @@
+schema: spec-driven
+
+context: |
+  Hackertube — локальный плагин Obsidian для Mac и iPhone.
+  Состояние работы веди в openspec/WAL.md по openspec/WAL-PROTOCOL.md.
+
+operations:
+  apply:
+    guidance:
+      - Перед правкой запиши в WAL имя изменения и пункт tasks.md. После проверки обнови пункт и точку продолжения.
+  archive:
+    guidance:
+      - Обнови в WAL ссылки на итоговую спецификацию и архив изменения.

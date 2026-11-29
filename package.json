@@ -1,0 +1,13 @@
+{
+  "name": "hackertube",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --platform=browser --format=cjs --target=es2020 --external:obsidian --outfile=dist/main.js && cp manifest.json styles.css dist/",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
